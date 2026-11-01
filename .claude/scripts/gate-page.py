@@ -39,6 +39,7 @@ by writing a manifest beside its evidence. The manifest's keys:
                A shot whose frames are videos may state frame, the video frame its stage opens on
                as the page's counter numbers it, from 1 (1 when left out), such as the moment the
                decision turns on.
+               Optional note: a paragraph shown under the decision's name.
                Optional tables: tables only this decision needs, shaped as the page's tables and
                shown under its note.
                Optional references: frames only this decision needs, shaped as the page's
@@ -58,6 +59,11 @@ by writing a manifest beside its evidence. The manifest's keys:
                reading behind it, and its tradeoffs: what picking it gives up against the other
                options, or takes on that they avoid.
   preselected  per decision, the recommended option, which the page opens on.
+  previews     optional: other pages that show the current picks where they will be seen, such as
+               a mock of the store page, each as the name of its link and its file, relative to the
+               manifest. A link opens its page in a new tab, the middle button included, with the
+               picks, each decision's id to its option's id, as JSON in its address's hash. The
+               links work only while the page stays beside those files, embedded or not.
   frames       one entry per rendered combination and shot: the decision, the picks it was
                rendered under (one per axis), the shot, and the file, relative to the manifest,
                a .png or .webp, still or animated, a .gif, or a video, an .mp4 or .webm, which
@@ -77,12 +83,15 @@ published nowhere. A browser cannot open a page of some hundreds of megabytes, s
 frame from beside the manifest instead and ignores bases: the page then works only next to its
 frames. Open it by its file path. Python's http.server serves no byte ranges, so a page it
 serves cannot seek its videos.
-Picks are page-wide: one stage per decision that has its own, option buttons above the image and
-one button per shot below it, then the shot's sliders, each slider with a button that plays through
-its stops. A video holds still on one frame. The scrubber under it, its Previous frame and Next frame
-buttons, and the arrow keys on the stage last clicked pick that frame. Play plays it muted in a
-loop. The frame holds per shot as picks change, so a click between two options compares them on
-that frame, and an option clicked during play plays on from the same frame. A click on a frame
+Picks are page-wide: one stage per decision that has its own, its option buttons and one button
+per shot above the image, then the shot's sliders, each slider with a button that plays through
+its stops. Unzoomed, a frame with no stated width fits the window's height with the stage's
+buttons and controls, down to 60% of the window, so a reader scrolled to a stage reaches every
+button of it without scrolling. A frame with a stated width shows at that width. A video holds
+still on one frame. The scrubber under it, its Previous frame and Next frame buttons, and the
+arrow keys on the stage last clicked pick that frame. Play plays it muted in a loop. The frame
+holds per shot as picks change, so a click between two options compares them on that frame, and an
+option clicked during play plays on from the same frame. A click on a frame
 zooms in on that spot. On a zoomed frame the wheel zooms in and out, back to the whole frame, and a
 drag moves it. A stage keeps its zoom across picks, shots and stops.
 The picks are restated as text with a copy button. A combination no round rendered shows its
@@ -126,12 +135,11 @@ STYLE = '''
   .row .label { color: #9aa1ab; font-size: 13px; margin-right: 8px; }
   .row.group { margin: 0; }
   .row.group .label { display: inline-block; min-width: 14ch; }
-  button { background: #1e2228; color: #d8dbe0; border: 1px solid #3a3f48; border-radius: 4px; padding: 4px 10px; margin: 0 4px 4px 0; cursor: pointer; font-size: 13px; }
+  button, a.preview { background: #1e2228; color: #d8dbe0; border: 1px solid #3a3f48; border-radius: 4px; padding: 4px 10px; margin: 0 4px 4px 0; cursor: pointer; font-size: 13px; }
   button.on { background: #2f6fed; border-color: #2f6fed; color: #fff; }
   button:disabled { opacity: 0.4; cursor: not-allowed; }
-  .host { container-type: inline-size; }
+  a.preview { display: inline-block; line-height: normal; text-decoration: none; }
   .stage { margin: 4px 0; background: #0b0c0e; border: 1px solid #2a2e35; display: inline-block; max-width: 100%; }
-  .stage:not(.zoomed) { min-width: min(100%, var(--hold-w, 0px)); min-height: var(--hold-h, 0px); }
   .stage img, .stage canvas, .stage video { display: block; max-width: 100%; image-rendering: auto; }
   .stage canvas.crops { image-rendering: pixelated; }
   .stage.fit img, .stage.fit canvas, .stage.fit video { cursor: zoom-in; }
@@ -331,15 +339,33 @@ SCRIPT = '''
     const crops = shotById[decision.id][shots[decision.id]].crops;
     return natural(el)[0] / ((crops && crops.scale) || 1);
   }
+  // The CSS pixels of height an unzoomed frame may take, so the stage's buttons above it, its
+  // controls below it and the sticky picks fit in the window with it. Where they take most of the
+  // window, the frame keeps 60% of it and the page scrolls.
+  function fitHeight(decision) {
+    const host = document.getElementById('stage-' + decision.id), stage = stageOf(decision.id);
+    let chrome = stage.getBoundingClientRect().top - host.getBoundingClientRect().top + document.querySelector('.picks').offsetHeight + 32;
+    for (let el = stage.nextElementSibling; el; el = el.nextElementSibling) chrome += el.offsetHeight;
+    return Math.max(0.6 * innerHeight, innerHeight - chrome);
+  }
   function size(decision) {
     const stage = stageOf(decision.id), zoom = zooms[decision.id] || 0;
     const width = shotById[decision.id][shots[decision.id]].width;
     stage.classList.toggle('fit', zoom === 0);
     stage.classList.toggle('zoomed', zoom > 0);
     stage.classList.toggle('pixels', zoom >= 2);
+    const fit = zoom > 0 ? 0 : fitHeight(decision);
     Array.prototype.forEach.call(stage.children, function (el) {
       const across = framePixels(decision, el);
-      el.style.width = zoom > 0 && across > 0 ? across * zoom / devicePixelRatio + 'px' : width ? width + 'px' : '';
+      if (zoom > 0) {
+        el.style.maxHeight = 'none';
+        el.style.width = across > 0 ? across * zoom / devicePixelRatio + 'px' : '';
+        return;
+      }
+      // A stated width is the size the frame is judged at. A frame with none keeps its aspect
+      // under max-width and max-height alone.
+      el.style.maxHeight = width ? 'none' : fit + 'px';
+      el.style.width = width ? width + 'px' : '';
     });
   }
   // Zooms a stage, keeping the frame pixel under the client point where it is.
@@ -600,6 +626,7 @@ SCRIPT = '''
         ? 'Does not apply under your answer to ' + Object.keys(d.when).map(function (other) { return '"' + byId[other].name + '"'; }).join(' and ') + '.'
         : (b.dataset.tooltip || '');
     });
+    document.querySelectorAll('a.preview').forEach(function (a) { a.href = a.dataset.page + '#' + encodeURIComponent(JSON.stringify(picks)); });
     document.getElementById('picks-text').textContent = gate.decisions.map(function (d) {
       return d.name + ': ' + (applies(d) ? names[d.id][picks[d.id]] : 'does not apply');
     }).join('; ');
@@ -679,6 +706,7 @@ SCRIPT = '''
       });
     }
     stage.querySelector('img').addEventListener('load', function () { size(decision); });
+    addEventListener('resize', function () { size(decision); });
     stage.addEventListener('click', function (event) {
       if (!zooms[decision.id] && event.target !== stage) zoomTo(decision, gate.zoomClick, event.clientX, event.clientY);
     });
@@ -729,6 +757,9 @@ def check(manifest, root):
     that shows the wrong frame without saying so, so it is refused here."""
     decisions = {d['id']: d for d in manifest['decisions']}
     files = {f['file'] for f in manifest['frames']}
+    for preview in manifest.get('previews', ()):
+        if not (root / preview['file']).is_file():
+            raise SystemExit(f"{preview['file']}: the preview page is missing.")
     for d in manifest['decisions']:
         options = {o['id'] for o in d['options']}
         sliders = {s['id']: {stop['id'] for stop in s['stops']} for s in d.get('sliders') or []}
@@ -846,18 +877,6 @@ def check(manifest, root):
             raise SystemExit(f"{decision}: shot {shot}'s videos differ in frame count or rate, so one frame "
                              f"shows them at different moments: {listed}. Render them at one rate and length, "
                              'or as animated .webp files, which each play at their own.')
-
-
-def drawn_size(shot, frame_size):
-    """The pixels a shot's frame takes on the stage: the frame's own, or its crops' stacked."""
-    crops = shot.get('crops')
-    if shot.get('width'):
-        return shot['width'], round(frame_size[1] * shot['width'] / frame_size[0])
-    if not crops:
-        return frame_size
-    boxes, scale = crops['boxes'], crops.get('scale', 1)
-    return (max(b[2] - b[0] for b in boxes) * scale,
-            (sum(b[3] - b[1] for b in boxes) + CROP_GAP * (len(boxes) - 1)) * scale)
 
 
 def tiled(root, file, base):
@@ -1020,7 +1039,10 @@ def build(manifest_path, output_path, linked=False):
     references(manifest.get('references'))
     parts.append(
         '<div class="picks"><span>Picks</span><code id="picks-text"></code>'
-        '<button id="picks-copy">Copy</button></div>')
+        '<button id="picks-copy">Copy</button>'
+        + ''.join(f"<a class=\"preview\" target=\"_blank\" data-page=\"{e(address(preview['file']))}\">{e(preview['name'])}</a>"
+                  for preview in manifest.get('previews', ()))
+        + '</div>')
     for d in manifest['decisions']:
         recommended = manifest['preselected'][d['id']]
         parts.append(f"<h2>{e(d['name'])}</h2>")
@@ -1045,27 +1067,20 @@ def build(manifest_path, output_path, linked=False):
             option_rows(d, '')
             parts.append('</div>')
             continue
-        parts.append(f"<div id=\"stage-{e(d['id'])}\" class=\"host\">")
+        parts.append(f"<div id=\"stage-{e(d['id'])}\">")
         rows = [g for g in manifest['decisions'] if g.get('stage') == d['id']]
         for row in rows + [d]:
             option_rows(row, f"<span class=\"label\">{e(row['name'])}</span>" if rows else '')
-        # The unzoomed stage holds its largest frame's size as drawn at the page's width, so the shot
-        # buttons under it stay put as shots swap.
-        shot_by_id = {s['id']: s for s in d['shots']}
-        sizes = sorted({drawn_size(shot_by_id[f['shot']], size(root / f['file']))
-                        for f in manifest['frames'] if f['decision'] == d['id']})
-        heights = ', '.join(f'min({h}px, calc(100cqw * {h} / {w}))' for w, h in sizes)
-        hold = f" style=\"--hold-w: {max(w for w, _ in sizes)}px; --hold-h: max({heights})\"" if sizes else ''
-        parts.append(f'<div class="stage"{hold}><img alt=""><canvas style="display:none"></canvas></div>')
+        parts.append('<div class="row">' + ''.join(
+            f"<button data-decision=\"{e(d['id'])}\" data-shot=\"{e(s['id'])}\">{e(s['name'])}</button>"
+            for s in d['shots']) + '</div>')
+        parts.append('<div class="stage"><img alt=""><canvas style="display:none"></canvas></div>')
         if any(is_video(f['file']) for f in manifest['frames'] if f['decision'] == d['id']):
             parts.append(
                 '<div class="frame-controls"><button data-clip-step="-1" title="Left arrow">Previous frame</button>'
                 '<button data-clip-play>Play</button><button data-clip-step="1" title="Right arrow">Next frame</button>'
                 '<input type="range" min="0" step="1" value="0" aria-label="Frame"><output></output></div>')
         parts.append('<div class="caption"></div>')
-        parts.append('<div class="row">' + ''.join(
-            f"<button data-decision=\"{e(d['id'])}\" data-shot=\"{e(s['id'])}\">{e(s['name'])}</button>"
-            for s in d['shots']) + '</div>')
         if d.get('sliders'):
             parts.append('<div class="sliders">')
             for s in d['sliders']:

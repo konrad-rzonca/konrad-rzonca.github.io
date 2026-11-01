@@ -24,7 +24,7 @@ A skill changes what an able agent does in one area. It holds what an agent cann
 
 A skill's files, except `references/project.md`, are copied to every repository that runs the skill, and so are the hooks, rules, commands and scripts the repositories share. Such a file says only what holds in each of them. A line that names a sample, lane, path or product only your repository has goes in your repository's own file: the skill's `references/project.md` for a short refinement, a skill of its own for a topic of its own, a rule of its own with the same `paths` beside a shared path-scoped rule, or a comment beside the code for a trap in one file. A shared `SKILL.md` names its `references/project.md` in one line that says what it holds and when to read it, and that stays true in a repository without the file.
 
-This skill's `references/project.md`, where this repository has it, says which files the repository shares, owns and copies, and how a change to a shared file reaches the other repository. Read it before you change a skill, hook, rule, command, agent or script.
+This skill's `references/project.md`, where this repository has it, says which files the repository shares and which it owns, and how a change to a shared file reaches the other projects. Read it before you change a skill, hook, rule, command, agent or script.
 
 ## After Editing
 
