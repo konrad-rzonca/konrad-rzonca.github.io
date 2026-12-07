@@ -14,7 +14,7 @@ Save plans to `Plans/PLAN-<name>.md`. Temporary research notes may exist only wh
 ## Core Contract
 
 - Capture problem, requirements, design intent, domain context, constraints, verification, all decisions, and documentation follow-up.
-- Research current code, docs, tests, and relevant external constraints before finalizing. An unverified plan is worse than no plan.
+- Research current code, docs, tests, and relevant external constraints before finalizing.
 - Record decision-critical facts: rationales, stable signatures, filters, formulas, fields, public boundaries, gotchas, reference implementations by path plus pattern, test values, and rejected options.
 - Requirements state observable outcomes and invariants. Prefer "what must remain true" over "which file to edit."
 - Include the user's instructions in their own words, cleaned up: fix grammar, typos and speech-to-text slips, and cut repetition, but keep every request, name, number and nuance. The user often dictates and does not reread, so a raw transcript costs every later reader.

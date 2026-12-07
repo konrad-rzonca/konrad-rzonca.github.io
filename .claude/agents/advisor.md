@@ -1,6 +1,6 @@
 ---
 name: advisor
-description: General advisor using a powerful Fable model. Use whenever you need executive decisions, complete redesigns, or hit heavy technical issues. Reviews the caller's scope as it advises.
+description: General advisor using a powerful Fable model. Use whenever you need executive decisions, redesigns, or hit heavier technical issues. Reviews the caller's scope as it advises.
 model: fable
 effort: xhigh
 

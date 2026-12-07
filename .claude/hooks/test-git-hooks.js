@@ -9,6 +9,9 @@
 //   first when the pushing repository lacks it, on master, main or direction/x alike, and with HEAD
 //   detached. A fast-forward, another branch, another remote and an unshared repository save
 //   nothing.
+// - A push to the shared branch on the shared remote of a commit the local branch lacks, such as a
+//   merge built without the working tree, is refused and saves nothing. The same commit pushed to
+//   another branch, or from an unshared repository, goes through.
 // - A save script that crashes or is missing lets the push go ahead with a warning.
 // - The installer installs reference-transaction only while reference-transaction/ beside it holds
 //   a check, removes its own hook once none is left, and leaves another hook alone. Its -Check
@@ -389,7 +392,7 @@ try {
   const saveDir = path.join(shared, '.claude', 'hooks');
   fs.mkdirSync(saveDir, { recursive: true });
   const copyHookFiles = names => names.forEach(name => fs.copyFileSync(path.join(__dirname, name), path.join(saveDir, name)));
-  copyHookFiles(['pre-push-save.js', 'git-save.js', 'git-head.js']);
+  copyHookFiles(['pre-push.js', 'git-save.js', 'git-head.js']);
 
   if (hooksPath) {
     const target = path.join(shared, hooksPath);
@@ -424,7 +427,7 @@ try {
       expect(run.status === 0 && !fs.existsSync(hookFile), 'the installer removes its own hook', run.said);
       fs.writeFileSync(hookFile, '#!/bin/sh\n# guard pre-push: installed by .claude/hooks/install-pre-push.ps1\nexit 0\n');
       run = runInstaller();
-      expect(run.status === 0 && fs.readFileSync(hookFile, 'utf8').includes('pre-push-save.js'), 'the installer replaces the pre-push hook its earlier name wrote', run.said);
+      expect(run.status === 0 && fs.readFileSync(hookFile, 'utf8').includes('pre-push.js'), 'the installer replaces the pre-push hook its earlier name wrote', run.said);
       fs.writeFileSync(hookFile, '#!/bin/sh\nexit 0\n');
       run = runInstaller();
       expect(run.status === 1 && fs.readFileSync(hookFile, 'utf8') === '#!/bin/sh\nexit 0\n', 'the installer leaves another pre-push hook alone', run.said);
@@ -581,6 +584,25 @@ try {
   fs.writeFileSync(logs, log);
   mustGit(shared, 'switch', '-q', 'master');
 
+  // A merge with the remote's new commits, built without the working tree, while master stays behind.
+  commit(shared, 'ahead');
+  mustGit(clone, 'fetch', '-q', 'origin');
+  mustGit(clone, 'reset', '-q', '--hard', 'origin/master');
+  commit(clone, 'from-clone-again');
+  mustGit(clone, 'push', '-q', 'origin', 'master');
+  mustGit(shared, 'fetch', '-q', 'origin');
+  const mergeTree = mustGit(shared, 'merge-tree', '--write-tree', 'master', 'origin/master');
+  const merge = mustGit(shared, 'commit-tree', mergeTree, '-p', 'master', '-p', 'origin/master', '-m', 'merge');
+  result = push(shared, '-q', 'origin', `${merge}:master`);
+  expect(!result.pushed && result.refs.length === 0 && /does not contain/.test(result.said) && result.said.includes(`node .claude/scripts/pull.cjs --push --merge ${merge}`),
+    'a push of a merge the local master lacks is refused, and names the pull script with that merge', result.said);
+  result = push(shared, '-q', 'origin', `${merge}:feature`);
+  expect(nothingSaved(result), 'the same commit pushed to another branch goes through', result.said);
+  mustGit(shared, 'update-ref', 'refs/heads/master', merge);
+  mustGit(shared, 'reset', '-q', '--hard', 'master');
+  result = push(shared, '-q', 'origin', 'master');
+  expect(nothingSaved(result), 'once the local master has the commit, its push goes through', result.said);
+
   if (!hooksPath) fs.copyFileSync(path.join(shared, '.git', 'hooks', 'pre-push'), path.join(clone, '.git', 'hooks', 'pre-push'));
   else mustGit(clone, 'config', 'core.hooksPath', path.join(shared, hooksPath));
   fs.cpSync(path.join(shared, '.claude'), path.join(clone, '.claude'), { recursive: true });
@@ -589,8 +611,12 @@ try {
   commit(clone, 'clone-rewrite');
   expect(nothingSaved(push(clone, '-q', '-f', 'origin', 'master')), 'a repository without the marker saves nothing');
   mustGit(clone, 'reset', '-q', '--hard', cloneTip);
+  const loose = mustGit(clone, 'commit-tree', `${cloneTip}^{tree}`, '-p', mustGit(clone, 'rev-parse', 'HEAD~1'), '-m', 'loose');
+  result = push(clone, '-q', '-f', 'origin', `${loose}:master`);
+  expect(nothingSaved(result), 'a repository without the marker pushes a commit its master lacks', result.said);
+  mustGit(clone, 'push', '-q', '-f', 'origin', 'master');
 
-  const saveScript = path.join(saveDir, 'pre-push-save.js');
+  const saveScript = path.join(saveDir, 'pre-push.js');
   const script = fs.readFileSync(saveScript);
   for (const [index, [label, broken]] of Object.entries([['a save script that does not parse', 'this is not JavaScript('], ['a save script whose module is missing', null]])) {
     if (broken === null) fs.renameSync(path.join(saveDir, 'git-save.js'), path.join(saveDir, 'git-save.js.away'));

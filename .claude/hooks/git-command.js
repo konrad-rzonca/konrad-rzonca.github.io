@@ -220,7 +220,7 @@ function coversRoot(spec, atTop) {
 // - { save } for a form that discards work or undoes a commit or the index, which applies where the
 //   work tree or index it names is shared. `save` says what to keep: `tree` (null, `tracked`, or
 //   `all` with untracked files), `paths` (the pathspecs, or null for the whole tree),
-//   `pathspecFile`, `index`, `branches` and `stash`;
+//   `pathspecFile` with `pathspecNul`, `index`, `branches` and `stash`;
 // - null for everything else.
 function classify(parsed, repo) {
   if (!parsed.command || parsed.help || !TABLE.commands[parsed.command]) return null;
@@ -230,7 +230,7 @@ function classify(parsed, repo) {
   const wholeTree = list => list.length === 0 || list.some(spec => coversRoot(spec, atTop));
   const pathsSave = (list, extra = {}) => {
     const fromFile = lastValue(read, 'pathspec-from-file');
-    if (fromFile) return { tree: extra.tree || 'tracked', paths: null, pathspecFile: fromFile, ...extra };
+    if (fromFile) return { tree: extra.tree || 'tracked', paths: null, pathspecFile: fromFile, pathspecNul: has(read, 'pathspec-file-nul'), ...extra };
     const unknownPath = list.some(spec => spec.unknown);
     return { tree: 'tracked', paths: wholeTree(list) || unknownPath ? null : list.map(spec => spec.text), ...extra };
   };

@@ -1,13 +1,15 @@
 // Runs from the pre-push git hook with git's arguments (the remote's name and URL) and its ref lines
-// on stdin. Before a push rewrites or deletes the shared branch (git-head.js) on a shared remote, it
-// saves the remote's tip under `refs/guard/<time>-<pid>/remote-<branch>` (git-save.js), fetching the
-// tip first when this repository lacks it, and lets the push go ahead. With no shared branch, it
-// does so for every branch.
+// on stdin, in a shared repository (git-place.js) pushing to a shared remote: this repository's
+// `origin`, by name or URL, or a local repository that is itself shared. It judges pushes to the
+// shared branch (git-head.js), or to every branch when there is none.
 //
-// It judges only in a shared repository (git-place.js). A remote is shared when it is this
-// repository's `origin`, by name or URL, or a local repository that is itself shared.
-//
-// It never stops a push: when it fails, it says so and exits 0.
+// - It refuses a push of a commit the local branch of the same name does not contain, such as a
+//   merge built without the working tree and pushed as `<commit>:<branch>`. The local branch and the
+//   working tree would stay behind the remote, and a plain pull cannot catch up while peers keep
+//   files dirty. It exits REFUSED, and pre-push.sh stops the push.
+// - Before a push rewrites or deletes the branch, it saves the remote's tip under
+//   `refs/guard/<time>-<pid>/remote-<branch>` (git-save.js), fetching the tip first when this
+//   repository lacks it, and lets the push go ahead. A save that fails says so and exits 0.
 
 const fs = require('fs');
 const path = require('path');
@@ -15,6 +17,7 @@ const { runGit, saveBefore, KEEP_DAYS } = require('./git-save');
 const { readHead } = require('./git-head');
 
 const DEADLINE_MS = 60000;
+const REFUSED = 2;
 const HEADS = 'refs/heads/';
 const isZero = sha => /^0+$/.test(sha);
 
@@ -60,6 +63,24 @@ async function main() {
   const branches = (await git(['for-each-ref', '--format=%(refname)', HEADS], top)).stdout.split('\n');
   const branch = readHead(gitDir, name => branches.includes(HEADS + name)).shared;
   const guarded = ref => branch ? ref === HEADS + branch : ref.startsWith(HEADS);
+
+  const behind = [];
+  for (const [, localSha, remoteRef] of lines) {
+    if (isZero(localSha) || !guarded(remoteRef) || !branches.includes(remoteRef)) continue;
+    if ((await git(['merge-base', '--is-ancestor', localSha, remoteRef], top)).status !== 1) continue;
+    const merge = (await git(['merge-base', '--is-ancestor', remoteRef, localSha], top)).status === 0;
+    behind.push({ localSha, name: remoteRef.slice(HEADS.length), merge });
+  }
+  if (behind.length > 0) {
+    const pull = `node ${path.relative(top, path.join(__dirname, '..', 'scripts', 'pull.cjs')).replace(/\\/g, '/')} --push`;
+    for (const { localSha, name, merge } of behind) {
+      const next = merge
+        ? `Run \`${pull} --merge ${localSha}\`, which moves the local ${name} and this working tree to that commit and pushes it.`
+        : `Commit your work onto the local ${name} if it is not there yet, then run \`${pull}\`, which merges ${remote}'s commits into the local ${name} and this working tree and pushes it.`;
+      say(`this push sends ${localSha.slice(0, 9)} to ${remote}'s ${name}, which the local ${name} does not contain, so this checkout would stay behind ${remote}. The push stops. ${next}`);
+    }
+    process.exit(REFUSED);
+  }
 
   const has = async sha => (await git(['cat-file', '-e', `${sha}^{commit}`], top)).status === 0;
   const tips = [];

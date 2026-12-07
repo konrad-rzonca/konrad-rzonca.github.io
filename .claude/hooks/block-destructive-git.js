@@ -126,7 +126,7 @@ function shareable(save, repository) {
   const kept = {};
   const { shared } = repository;
   if (save.tree && shared.workTree) {
-    Object.assign(kept, { tree: save.tree, paths: repository.named ? null : save.paths, pathspecFile: repository.named ? null : save.pathspecFile });
+    Object.assign(kept, { tree: save.tree, paths: repository.named ? null : save.paths, pathspecFile: repository.named ? null : save.pathspecFile, pathspecNul: save.pathspecNul });
   }
   if (save.index && shared.index) kept.index = true;
   if (shared.gitDir && save.branches && save.branches.length > 0) kept.branches = save.branches;
@@ -150,6 +150,7 @@ function mergeSaves(saves) {
         const first = !merged.paths && !merged.pathspecFile && !wholeBefore;
         merged.paths = first && sameDir ? save.paths : null;
         merged.pathspecFile = first && sameDir ? save.pathspecFile : null;
+        merged.pathspecNul = Boolean(merged.pathspecFile && save.pathspecNul);
       } else {
         merged.paths = [...new Set([...(merged.paths || []), ...save.paths])];
       }

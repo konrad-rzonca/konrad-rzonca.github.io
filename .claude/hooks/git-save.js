@@ -10,7 +10,7 @@
 //   saves every branch but the checked-out one, which no delete can remove, and `all:remotes` every
 //   remote-tracking branch. `all` in `save.stash` saves every stash entry.
 // - `<name>` for each of `save.tips`: a commit the caller names, such as a remote branch's tip before
-//   a push rewrites it (pre-push-save.js).
+//   a push rewrites it (pre-push.js).
 //
 // It never takes the shared index's lock: it copies the index to a temp file and works on the copy.
 // Ignored files are not saved. Each save deletes guard refs older than KEEP_DAYS.
@@ -29,6 +29,8 @@ const IDENTITY = {
 };
 
 class SaveFailed extends Error {}
+
+let saves = 0;
 
 // Runs git and resolves with its output. Past `deadline` it ends git and everything git started,
 // because the host's kill of a timed-out hook does not reach them, and fails the save.
@@ -72,7 +74,9 @@ async function saveBefore({ top, gitDir, dir }, save, deadline, now = new Date()
     if (result.status !== 0 && !options.mayFail) throw new SaveFailed(`git ${args[0]} failed: ${result.stderr.split('\n')[0]}`);
     return result;
   };
-  const base = `refs/guard/${stamp(now)}-${process.pid}`;
+  // A second save in the same process and second gets a suffix, since a guard ref is never overwritten.
+  const base = `refs/guard/${stamp(now)}-${process.pid}${saves > 0 ? `.${saves}` : ''}`;
+  saves++;
   const refs = [];
   const head = (await git(['rev-parse', '-q', '--verify', 'HEAD^{commit}'], { mayFail: true })).stdout || null;
   const parents = head ? ['-p', head] : [];
@@ -87,7 +91,8 @@ async function saveBefore({ top, gitDir, dir }, save, deadline, now = new Date()
       const indexCommit = (await git(['commit-tree', indexTree, ...parents, '-m', 'block-destructive-git: the index'], { env: copyEnv })).stdout;
       if (save.tree) {
         const add = ['add', save.tree === 'all' ? '-A' : '-u'];
-        const named = save.pathspecFile ? [`--pathspec-from-file=${save.pathspecFile}`] : save.paths ? ['--', ...save.paths] : [];
+        const named = save.pathspecFile ? [`--pathspec-from-file=${save.pathspecFile}`, ...(save.pathspecNul ? ['--pathspec-file-nul'] : [])]
+          : save.paths ? ['--', ...save.paths] : [];
         const added = await git([...add, ...named], { env: copyEnv, cwd: dir || top, mayFail: true });
         if (added.status !== 0) await git(add, { env: copyEnv });
         const tree = (await git(['write-tree'], { env: copyEnv })).stdout;

@@ -100,6 +100,12 @@ Write the three copies with one line ending. Blobs are LF and a working file can
 
 After the commit, whatever the working file has beyond your blob is the peer's uncommitted work. Leave it.
 
+## Pull and push without stashing the tree
+
+`node .claude/scripts/pull.cjs --push` pulls and pushes while peers keep files dirty. A push of a commit the local branch lacks, such as a merge built with `git merge-tree` and pushed as `<commit>:<branch>`, leaves the branch and the working tree behind origin, so the pre-push hook refuses it.
+
+Never pull with `--autostash`, or with `rebase.autoStash` set. It stashes every tracked change in the working tree, peers' included, and a rebase that stops then leaves all of it in the stash. A plain `git pull` refuses while a dirty file is on a path the new commits change, and peers keep files dirty.
+
 ## Close the shared-index trap
 
 A `GIT_INDEX_FILE` commit never touches `.git/index`, so each committed path still has its pre-commit blob there. Against the new `HEAD` that is a staged revert, and a peer's bare `git commit` would commit it.

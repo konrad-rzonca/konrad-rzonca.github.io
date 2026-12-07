@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews changes against the project's conventions, covering code, documentation, plans, skills, workflows, tests, assets and metadata. Use after every change set, before user review or completion claims. Spawn several, and spawn fresh ones freely. It is strong technically and weak on taste, so weigh its findings rather than applying them. Not for researching or auditing code that has not changed.
+description: Reviews changes against the project's conventions, covering code, documentation, plans, skills, workflows, tests, assets and metadata. Use after every change set, before user review or completion claims. Spawn fresh ones freely. It is strong technically and weak on taste, so weigh its findings rather than applying them. Not for researching or auditing code that has not changed.
 model: opus
 effort: high
 ---

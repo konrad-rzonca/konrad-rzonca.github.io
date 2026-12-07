@@ -1,10 +1,12 @@
 ---
 name: blind-judging
-description: You must use it when picking a name, naming convention, wording or look that others will read, and the best choice is not obvious
+description: You must use it when picking a name, naming convention, wording or look that others will read, and the best choice is not obvious, or when briefing a subagent to judge, rank or score such candidates
 ---
 
 # Blind Judging
 
-A judge leans toward whatever its prompt hints at: your favorite, an earlier verdict, a measurement. Give a fresh subagent only the candidates, shuffled and labeled only by letter, each shown where a reader would meet it, and ask what each one means or which works best.
+A blind judge is a fresh subagent shown only the candidates, each where its reader would meet it. It tells you what your own context hides: what a name, a sentence or a picture means to someone who knows nothing else. A choice that a rule, the code or a measurement settles needs none.
 
-One judge decides. When many readers will meet the choice, or it is costly to change later, use up to three and word the brief differently for each. If they agree, that decides. If they split, ask the user.
+Its report is one outside view, and judges are often wrong. The choice stays with whoever had it, you or the user, and a judge's pick is never the reason for it. A judge names a winner even when every candidate fails.
+
+The view is worth its cost only while it is blind and fresh. A judge leans toward whatever its prompt hints at: your favorite, an earlier verdict, a measurement. A second judge mostly repeats the first, so use one, or two with different briefs when the choice is costly to change. A judge asked after every round always finds a new fault, so judging each round never finishes and can make the work worse.

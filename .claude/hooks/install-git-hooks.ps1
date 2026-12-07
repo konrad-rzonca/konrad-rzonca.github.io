@@ -4,8 +4,9 @@ Installs, or with -Remove removes, the guard's git hooks in this repository, and
 locked ref instead of failing. -Check reports what an install would change.
 
 .DESCRIPTION
-pre-push is pre-push.sh from this folder. Before a push rewrites or deletes the shared branch on a
-shared remote, it saves the remote's old tip under refs/guard/ (pre-push-save.js).
+pre-push is pre-push.sh from this folder, which runs pre-push.js. On a shared remote, it refuses a
+push to the shared branch of a commit the local branch does not contain, and before a push rewrites
+or deletes the shared branch, it saves the remote's old tip under refs/guard/.
 
 reference-transaction is reference-transaction.sh from this folder. Before the shared branch moves,
 it runs the checks in reference-transaction/ beside this script, from the working tree, so an edit
